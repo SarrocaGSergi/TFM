@@ -9,6 +9,7 @@ from torch.utils.tensorboard import SummaryWriter
 from utils import *
 from models import *
 from FID import *
+from FashionGANs import _ROOT_
 
 torch.cuda.empty_cache()
 
@@ -21,9 +22,8 @@ torch.manual_seed(manualSeed)
 
 # Number of GPUs available. Use 0 for CPU mode.
 ngpu = 1
-
 # Decide which device we want to run on
-device = torch.device("cuda" if (torch.cuda.is_available() and ngpu > 0) else "cpu")
+device = torch.device("cuda" if torch.cuda.is_available() and ngpu > 0 else "cpu")
 print(device)
 
 # Defining Dataset, Optimizer & Architecture
@@ -56,7 +56,7 @@ ngf = 64
 ndf = 64
 
 # Number of training epochs
-num_epochs = 20
+num_epochs = 1
 
 # Learning rate for optimizers
 learning_rate = 2e-4
@@ -119,20 +119,20 @@ real_label = 1.
 fake_label = 0.
 
 # Setup Adam optimizers for both G and D
-optimizerD = optim.Adam(netD.parameters(), lr=learning_rate, betas=(beta1, beta2))
-optimizerG = optim.Adam(netG.parameters(), lr=learning_rate, betas=(beta1, beta2))
+optimizerD = optim.AdamW(netD.parameters(), lr=learning_rate, betas=(beta1, beta2))
+optimizerG = optim.AdamW(netG.parameters(), lr=learning_rate, betas=(beta1, beta2))
 
 # Plotting on Tensorboard
 print("Creating summary writer...")
-directory = "/app/gan_results/final_results/"
-OUT_PATH = directory + network + "/" + dataset_name + "/" + f"{num_epochs}" + "/" + opt + "/" + f"{batch_size}" + "/" + f"{learning_rate}"
-GEN_WEIGHTS = directory + network + "/" + dataset_name + "/" + f"{num_epochs}" + "/" + opt + "/" + f"{batch_size}" + "/" + f"{learning_rate}+/gen_weights"
-DISC_WEIGHTS = directory + network + "/" + dataset_name + "/" + f"{num_epochs}" + "/" + opt + "/" + f"{batch_size}" + "/" + f"{learning_rate}+/disc_weights"
+directory = os.path.join(_ROOT_, "Results")
+OUT_PATH = os.path.join(directory, network)
+GEN_WEIGHTS = os.path.join(OUT_PATH, "weights/GEN_WEIGHTS")
+DISC_WEIGHTS = os.path.join(OUT_PATH, "weights/DISC_WEIGHTS")
 writer = SummaryWriter(OUT_PATH)
 print("Summary Created on: " + OUT_PATH)
 
 SAMPLE_IMAGE = load_dataset_sample(dataloader=dataloader, save_dir=OUT_PATH)
-writer.add_image('Training images', SAMPLE_IMAGE)
+writer.add_image('Batch Sample', SAMPLE_IMAGE)
 
 # Training Loop
 # Lists to keep track of progress
@@ -141,8 +141,8 @@ G_losses = []
 D_losses = []
 FID_SCORES = []
 ITERS = 0
-FID_MODEL = load_FID()
-FIXED_IMAGES, TARGETS = projector_img_labs(dataset=dataset, b_size=100, n_workers=2)
+#FID_MODEL = load_FID()
+#FIXED_IMAGES, TARGETS = projector_img_labs(dataset=dataset, b_size=100, n_workers=2)
 
 print("Starting Training Loop...")
 # For each epoch
@@ -222,32 +222,34 @@ for epoch in range(num_epochs):
             ################
             # Projector
             ################
-            features = FIXED_IMAGES.reshape(FIXED_IMAGES.shape[0], -1)
-            class_labels = [dictionary[int(lab)] for lab in TARGETS]
-            writer.add_embedding(features, metadata=class_labels, label_img=FIXED_IMAGES, global_step=ITERS)
+            # features = FIXED_IMAGES.reshape(FIXED_IMAGES.shape[0], -1)
+            # class_labels = [dictionary[int(lab)] for lab in TARGETS]
+            # writer.add_embedding(features, metadata=class_labels, label_img=FIXED_IMAGES, global_step=ITERS)
         # Check how the generator is doing by saving G's output on fixed_noise
         if (ITERS % 250 == 0) or ((epoch == num_epochs - 1) and (i == len(dataloader) - 1)):
             with torch.no_grad():
-                fake2 = netG(FIXED_NOISE).detach().cpu()
-                fake_grid = torchvision.utils.make_grid(fake2, padding=2, normalize=True)
-                writer.add_image('Generated Images', fake_grid, global_step=ITERS)
-                IMG_LIST.append(fake_grid)
+                pass
+                #fake2 = netG(FIXED_NOISE).detach().cpu()
+                #fake_grid = torchvision.utils.make_grid(fake2, padding=2, normalize=True)
+                # writer.add_image('Generated Images', fake_grid, global_step=ITERS)
+                #IMG_LIST.append(fake_grid)
+
         ITERS += 1
 
-    FID = calculate_fretchet(real_cpu, fake, FID_MODEL)
-    FID_SCORES.append(FID)
-    print('[%d/%d][%d/%d]\tLoss_D: %.4f\tLoss_G: %.4f\tFID: %0.4f'
-          % (epoch, num_epochs, i, len(dataloader),
-             errD.item(), errG.item(), FID))
-    writer.add_scalar('FID', FID, global_step=ITERS)
+    #FID = calculate_fretchet(real_cpu, fake, FID_MODEL)
+    #FID_SCORES.append(FID)
+    #print('[%d/%d][%d/%d]\tLoss_D: %.4f\tLoss_G: %.4f\tFID: %0.4f'
+    #      % (epoch, num_epochs, i, len(dataloader),
+    #         errD.item(), errG.item(), FID))
+    #writer.add_scalar('FID', FID, global_step=ITERS)
 
     if epoch % 5 == 0:
         # Saving the full model
         netD_encripted = torch.jit.script(netD)
         netG_encripted = torch.jit.script(netG)
 
-        torch.save(DISC_WEIGHTS + "/netD.pt")
-        torch.save(GEN_WEIGHTS + "/netG.pt")
+        #torch.save(DISC_WEIGHTS + "/netD.pt")
+        #torch.save(GEN_WEIGHTS + "/netG.pt")
 
         # Saving the weights every epoch
         torch.save(netD.state_dict(), DISC_WEIGHTS)
@@ -263,7 +265,7 @@ plot_loss(graph=G_losses, name="Generator", out_path=OUT_PATH)
 smooth_graph(graph=G_losses, name="Generator_Smooth", out_path=OUT_PATH, color='y')
 plot_loss(graph=FID_SCORES, name="FID", out_path=OUT_PATH)
 disc_versus_gen(g_loss=G_losses, d_loss=D_losses, out_path=OUT_PATH)
-sample_save(fake_grid, save_dir=OUT_PATH, save_name=f"{network}_gen_images.png")
+# sample_save(fake_grid, save_dir=OUT_PATH, save_name=f"{network}_gen_images.png")
 create_gif(grid=IMG_LIST, save_dir=OUT_PATH)
 
 print('Plotted: \n'

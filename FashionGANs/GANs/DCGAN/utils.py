@@ -6,12 +6,15 @@ import matplotlib.pyplot as plt
 import torchvision
 import os
 import torch.nn.parallel
+from FashionGANs import _ROOT_
+
 from torch.utils.data import Dataset, DataLoader
 from torchvision.transforms import ToPILImage
 from scipy.interpolate import interp1d
 import PIL.Image as Image
 from models import *
 from FID import *
+
 
 
 def get_data_root(database_name="fashiongen"):
@@ -26,7 +29,7 @@ def get_data_root(database_name="fashiongen"):
         data_root = "/app/data/celeba"
         print("Dataset: " + database_name)
     elif database_name == "fashiongen":
-        data_root = "/app/data/fashion_gen/fashion_gen/fashiongen_full_size_train.h5"
+        data_root = os.path.join(_ROOT_, "FashionGen/fashiongen_256_256_train.h5")
         print("Dataset: " + database_name)
 
     return data_root
@@ -35,7 +38,7 @@ def get_data_root(database_name="fashiongen"):
 def projector_img_labs(dataset, b_size=100, n_workers=1, shuff=True):
     dataloader = DataLoader(dataset, batch_size=b_size, shuffle=shuff, num_workers=n_workers)
     real_batch = iter(dataloader)
-    images, labels = real_batch.next()
+    images, labels = next(real_batch)
     return images, labels
 
 
@@ -174,7 +177,7 @@ def sample_save(sample_grid, save_dir, save_name):
 
 def load_dataset_sample(dataloader, save_dir, save_name="dataset_sample.png"):
     real_batch = iter(dataloader)
-    images, labels = real_batch.next()
+    images, labels = next(real_batch)
     img_grid = torchvision.utils.make_grid(images, normalize=True)
     sample_save(img_grid, save_dir, save_name)
     return img_grid
